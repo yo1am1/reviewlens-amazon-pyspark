@@ -1,0 +1,22 @@
+services:
+  # Streamlit app on http://localhost:8501, uses the model and results already in results/
+  app:
+    build: .
+    ports:
+      - "8501:8501"
+
+  # Jupyter on http://localhost:8888 to re-run the whole pipeline (downloads ~1.15 GB into ./data)
+  # start with: docker compose --profile notebook up notebook
+  notebook:
+    build: .
+    profiles: ["notebook"]
+    ports:
+      - "8888:8888"
+    environment:
+      SPARK_DRIVER_MEMORY: 6g
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+    command: >
+      jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root
+      --ServerApp.token='' --ServerApp.password=''
