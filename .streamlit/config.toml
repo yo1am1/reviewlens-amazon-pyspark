@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#1f1b16"
+backgroundColor = "#f7f4ee"
+secondaryBackgroundColor = "#efe9df"
+textColor = "#1f1b16"
+borderColor = "#ddd5c8"
+baseRadius = "8px"
+headingFont = "Georgia, serif"
+headingFontWeights = [400, 400, 500]
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

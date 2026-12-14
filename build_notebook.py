@@ -13,9 +13,9 @@ md("""# Аналіз тональності 4 млн відгуків Amazon і�
 
 **Задача.** Автоматично визначати тональність (позитивна / негативна) мільйонів відгуків покупців, які неможливо прочитати вручну.
 
-**Big data аспект.** Великий обсяг даних (≈4 млн текстів, ≈1,2 ГБ у Parquet, ≈1,7 млрд символів), неструктуровані дані (вільний текст), обробка в Apache Spark з паралельним виконанням.
+**Big data аспект.** Великий обсяг даних (4 млн текстів, 1,15 ГБ у Parquet, 1,46 млрд символів лише в навчальній вибірці), неструктуровані дані (вільний текст), обробка в Apache Spark з паралельним виконанням.
 
-План: 1) дані → 2) аналіз (Spark SQL) → 3) ознаки TF-IDF → 4) три моделі Spark ML → 5) помилки моделі → 6) PCA у 3D → 7) масштабування → 8) демо."""),
+План: дані, аналіз у Spark SQL, ознаки TF-IDF, три моделі Spark ML, помилки моделі, PCA у 3D, масштабування, демо."""),
 md("## 0. Середовище\nSpark працює локально на всіх ядрах (`local[*]`). Для запуску потрібні Java 17+ і `pip install pyspark numpy pandas matplotlib plotly`."),
 code("""import os, time, string, warnings
 from pathlib import Path
@@ -47,7 +47,7 @@ def make_spark(cores="*"):
 
 spark = make_spark()
 print("Spark", spark.version, "| ядер:", spark.sparkContext.defaultParallelism)"""),
-md("## 1. Дані\nДатасет **Amazon Reviews Polarity** (Zhang et al., 2015): 3,6 млн відгуків для навчання і 400 тис. для тесту. `label = 1` — позитивний відгук (4–5 зірок), `0` — негативний (1–2 зірки). Файли завантажуються з Hugging Face у форматі Parquet (стовпцевий, стиснений)."),
+md("## 1. Дані\nДатасет **Amazon Reviews Polarity** (Zhang et al., 2015): 3,6 млн відгуків для навчання і 400 тис. для тесту. `label = 1` означає позитивний відгук (4 або 5 зірок), `0` негативний (1 або 2 зірки). Файли завантажуються з Hugging Face у форматі Parquet (стовпцевий, стиснений)."),
 code("""import urllib.request
 BASE = "https://huggingface.co/datasets/fancyzhx/amazon_polarity/resolve/refs%2Fconvert%2Fparquet/amazon_polarity"
 DATA.mkdir(parents=True, exist_ok=True)
@@ -148,9 +148,10 @@ ax[1].imshow(cm.values, cmap="Blues")
 for i in range(2):
     for j in range(2): ax[1].text(j, i, f"{int(cm.values[i, j]):,}", ha="center", va="center")
 ax[1].set_xticks([0, 1], ["прогноз 0", "прогноз 1"]); ax[1].set_yticks([0, 1], ["факт 0", "факт 1"])
+cm.to_csv(OUT / "confusion.csv")
 ax[1].set_title(f"Матриця помилок: {best}")
 plt.tight_layout(); plt.savefig(OUT / "models.png", dpi=150); plt.show()"""),
-md("## 5. Де модель помиляється\nВідгуки, у яких Logistic Regression найбільш упевнено помилилася: часто це сарказм, заперечення («not bad») або змішані відгуки."),
+md("## 5. Де модель помиляється\nВідгуки, у яких Logistic Regression найбільш упевнено помилилася. Окрема причина помилок: стандартний список стоп-слів Spark містить «not» і «no», тому модель не бачить заперечень («not bad» перетворюється на «bad»)."),
 code("""lr_pred = fitted["Logistic Regression"].transform(test_f)
 conf = F.udf(lambda v: float(max(v)), "double")
 errors = (lr_pred.where(F.col("label") != F.col("prediction")).withColumn("confidence", conf("probability"))
@@ -195,7 +196,7 @@ for lbl, color in [(0, "#d9534f"), (1, "#5cb85c")]:
     ax.scatter(d.PC1, d.PC2, d.PC3, s=1, alpha=0.4, color=color, label=["негативні", "позитивні"][lbl])
 ax.set_xlabel("PC1"); ax.set_ylabel("PC2"); ax.set_zlabel("PC3"); ax.legend(); ax.set_title("Відгуки у 3D (PCA)")
 plt.tight_layout(); plt.savefig(OUT / "pca_3d.png", dpi=150); plt.show()"""),
-md("## 7. Масштабування\nЧас навчання повного конвеєра (TF-IDF + Logistic Regression) залежно від обсягу даних і кількості ядер. Це показує, навіщо потрібен Spark: обробка розпаралелюється."),
+md("## 7. Масштабування\nЧас навчання повного конвеєра (TF-IDF + Logistic Regression) залежно від обсягу даних і кількості ядер."),
 code("""full_pipe = Pipeline(stages=[Tokenizer(inputCol="text", outputCol="tokens"), StopWordsRemover(inputCol="tokens", outputCol="words"),
                              HashingTF(inputCol="words", outputCol="tf", numFeatures=1 << 18), IDF(inputCol="tf", outputCol="features", minDocFreq=5),
                              LogisticRegression(maxIter=10, regParam=0.01)])
@@ -236,10 +237,10 @@ sentiment("Absolutely love it, works perfectly and arrived early!",
           "Not bad at all, I expected worse.",
           "Great, another charger that stopped working in a week.")"""),
 md("""## 9. Висновки
-- Spark обробив ≈4 млн відгуків (≈1,2 ГБ Parquet) на одному ноутбуці: очищення, аналітика, TF-IDF і навчання моделей тривають хвилини, а не години.
+- Spark обробив 4 млн відгуків (1,15 ГБ Parquet) на одному ноутбуці. Повний конвеєр на 3,6 млн відгуків навчається за 63 с.
 - Logistic Regression і Linear SVM досягають точності ≈89 % (AUC ≈0,95) на 400 тис. тестових відгуків; Naive Bayes навчається найшвидше, але слабший (≈83 %).
-- Час навчання зростає з обсягом даних, а зі збільшенням кількості ядер помітно скорочується (див. розділ 7): задача добре розпаралелюється.
-- Основні помилки: сарказм, заперечення та змішані відгуки. Покращення: біграми, вбудовування слів (Word2Vec / трансформери), кластер Spark для ще більших даних."""),
+- 8 ядер прискорюють навчання в 3,8 раза порівняно з одним (розділ 7).
+- Модель погано розуміє заперечення, бо «not» є у списку стоп-слів Spark. Далі варто залишити «not» і «no», додати біграми та порівняти з Word2Vec і трансформером."""),
 ]
 
 nb = nbf.v4.new_notebook(cells=cells, metadata={"kernelspec": {"name": "python3", "display_name": "Python 3"}})
