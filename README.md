@@ -42,17 +42,17 @@ docker compose --profile notebook up --build notebook
 
 | Модель | Accuracy | AUC |
 |---|---|---|
-| Linear SVM | 89,4 % | 0,955 |
-| Logistic Regression | 89,3 % | 0,955 |
-| Naive Bayes | 82,7 % | 0,893 |
+| Logistic Regression | 92,8 % | 0,976 |
+| Linear SVM | 92,7 % | 0,975 |
+| Naive Bayes | 88,2 % | 0,943 |
 
-Модель погано розуміє заперечення: стандартний список стоп-слів Spark викидає «not», тому «not bad» для неї означає «bad».
+Стандартний список стоп-слів Spark містить «not» і «no». Без них точність була 89,3 %, тому ми залишили їх у тексті й додали пари слів.
 
 ## Файли
 
-- `MKR_Amazon_Sentiment_PySpark.ipynb`: дані, Spark SQL, TF-IDF, три моделі, помилки, PCA, масштабування
+- `MKR_Amazon_Sentiment_PySpark.ipynb`: дані, Spark SQL, TF-IDF, три моделі, вплив заперечень, PCA, масштабування
 - `app.py`: застосунок на Streamlit
-- `results/`: збережена модель, таблиці та графіки
+- `results/`: збережена модель і таблиці
 - `Група7_ОНМД_МКР_Amazon_PySpark.pdf` і `.pptx`: презентація
 
 Датасет: [Amazon Reviews Polarity](https://huggingface.co/datasets/fancyzhx/amazon_polarity) (Zhang et al., 2015).

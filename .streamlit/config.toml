@@ -8,6 +8,7 @@ borderColor = "#ddd5c8"
 baseRadius = "8px"
 headingFont = "Georgia, serif"
 headingFontWeights = [400, 400, 500]
+headingFontSizes = ["2.25rem", "1.5rem", "1.25rem"]
 
 [client]
 toolbarMode = "minimal"
